@@ -120,10 +120,15 @@ dl{margin:14px 0;display:grid;grid-template-columns:auto 1fr;gap:7px 14px}dt{col
         <label>Estado<select id="fe"><option>Reservada</option><option>Vendida</option></select><span class="er" id="e_fe"></span></label>
         <label>N° de parcela<select id="fn"></select><span class="er" id="e_fn"></span></label>
         <label>Vendedor<select id="fv"><option value="">Seleccione…</option></select><span class="er" id="e_fv"></span></label>
-        <label>Tipo de venta<select id="ft"><option value="">Seleccione…</option><option>Crédito</option><option>Contado</option></select><span class="er" id="e_ft"></span></label>
+        <label>Tipo de venta<select id="ft"><option value="">Seleccione…</option><option>Crédito</option><option>Contado</option><option>Otro</option></select><span class="er" id="e_ft"></span></label>
       </div>
-      <label>Nombre completo del cliente<input id="fc" autocomplete="off" placeholder="Nombre y apellido"><span class="er" id="e_fc"></span></label>
-      <label>Teléfono de contacto<input id="fp" type="tel" inputmode="tel" autocomplete="off" placeholder="+56 9 1234 5678"><span class="er" id="e_fp"></span></label>
+      <label>Nombre del cliente <span class="mut">(obligatorio)</span><input id="fc" autocomplete="name" required placeholder="Nombre y apellido"><span class="er" id="e_fc"></span></label>
+      <div class="g2">
+        <label>RUT <span class="mut">(opcional)</span><input id="frut" autocomplete="off" placeholder="12.345.678-9"><span class="er" id="e_frut"></span></label>
+        <label>Correo electrónico <span class="mut">(opcional)</span><input id="femail" type="email" autocomplete="email" placeholder="cliente@correo.cl"><span class="er" id="e_femail"></span></label>
+      </div>
+      <label>Teléfono de contacto <span class="mut">(opcional)</span><input id="fp" type="tel" inputmode="tel" autocomplete="tel" placeholder="+56 9 1234 5678"><span class="er" id="e_fp"></span></label>
+      <label>Abono <span class="mut">(opcional)</span><input id="fabono" type="number" inputmode="decimal" min="0" step="1" placeholder="Monto abonado por el cliente"><span class="er" id="e_fabono"></span></label>
       <label>Notas <span class="mut">(opcional)</span><textarea id="fo" maxlength="600" placeholder="Observaciones, acuerdos, fechas de pago, pie, etc."></textarea></label>
       <div class="row"><button class="btn p" id="fs" type="submit">Guardar registro</button><button class="btn" id="fx" type="button" hidden>Cancelar</button></div>
     </form>
@@ -147,7 +152,7 @@ dl{margin:14px 0;display:grid;grid-template-columns:auto 1fr;gap:7px 14px}dt{col
 <script>
 /* ===== Configuración del plano ===== */
 const RW=1623, RH=2296;                       // espacio de referencia de las coordenadas
-const VENDEDORES=['Viola','Delia','Leopoldo','Mauricio','Paola'];
+const VENDEDORES=['Viola','Delia','Leopoldo','Mauricio','Paola','Sociedad TM'];
 const MAP={"1": [222, 1232], "2": [248, 1044], "3": [380, 1260], "4": [323, 1010], "5": [462, 1223], "6": [397, 975], "7": [543, 1186], "8": [470, 943], "9": [623, 1149], "10": [539, 911], "11": [702, 1112], "12": [608, 880], "13": [782, 1074], "14": [690, 842], "15": [866, 1037], "16": [783, 801], "17": [946, 1000], "18": [878, 757], "19": [1032, 961], "20": [977, 713], "21": [1115, 923], "22": [1070, 670], "23": [1198, 883], "24": [1166, 628], "25": [1282, 844], "26": [1256, 585], "27": [1372, 803], "28": [1417, 700], "29": [1175, 424], "30": [1078, 253], "31": [1083, 471], "32": [984, 308], "33": [984, 523], "34": [889, 363], "35": [879, 578], "36": [793, 421], "37": [767, 634], "38": [694, 478], "39": [638, 699], "40": [584, 542], "41": [1365, 449]};   // centro de cada número en el plano  {n:[x,y]}
 const TAB={"1": [163, 1802], "3": [232, 1802], "5": [302, 1802], "7": [371, 1802], "9": [440, 1802], "11": [509, 1802], "13": [578, 1802], "15": [647, 1802], "17": [716, 1802], "19": [786, 1802], "21": [855, 1802], "23": [924, 1802], "25": [993, 1802], "27": [1062, 1802], "29": [1131, 1802], "31": [1200, 1802], "33": [1270, 1802], "35": [1344, 1802], "37": [1413, 1802], "39": [1480, 1802], "41": [1550, 1802], "2": [162, 1982], "4": [231, 1982], "6": [300, 1982], "8": [369, 1982], "10": [438, 1982], "12": [508, 1982], "14": [577, 1982], "16": [646, 1982], "18": [716, 1982], "20": [785, 1982], "22": [854, 1982], "24": [923, 1982], "26": [992, 1982], "28": [1061, 1982], "30": [1130, 1982], "32": [1199, 1982], "34": [1268, 1982], "36": [1337, 1982], "38": [1411, 1982], "40": [1480, 1982]};   // centro de cada número en el recuadro inferior
 
@@ -190,9 +195,12 @@ const Store = {
         n,
         estado: (String(r.estado || '').toLowerCase() === 'vendida' ? 'Vendida' : 'Reservada'),
         vendedor: r.vendedor || '',
-        tipo: (String(r.tipo_venta || '').toLowerCase() === 'contado' ? 'Contado' : (r.tipo_venta ? 'Crédito' : '')),
+        tipo: ({credito:'Crédito', contado:'Contado', otro:'Otro'}[String(r.tipo_venta || '').toLowerCase()] || ''),
         cliente: r.cliente_nombre || '',
+        rut: r.cliente_rut || '',
+        correo: r.cliente_correo || '',
         telefono: r.cliente_contacto || '',
+        abono: r.abono === null || r.abono === undefined ? '' : String(r.abono),
         notas: r.notas || '',
         actualizado: r.updated_at || r.created_at || new Date().toISOString()
       }];
@@ -218,7 +226,10 @@ const Store = {
       vendedor: record.vendedor || null,
       tipo_venta: record.tipo ? String(record.tipo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : null,
       cliente_nombre: record.cliente || null,
+      cliente_rut: record.rut || null,
+      cliente_correo: record.correo || null,
       cliente_contacto: record.telefono || null,
+      abono: record.abono === '' || record.abono === null || record.abono === undefined ? null : Number(record.abono),
       notas: record.notas || '',
       updated_at: new Date().toISOString()
     };
@@ -263,7 +274,10 @@ const Store = {
       vendedor: r.vendedor || null,
       tipo_venta: r.tipo ? String(r.tipo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : null,
       cliente_nombre: r.cliente || null,
+      cliente_rut: r.rut || null,
+      cliente_correo: r.correo || null,
       cliente_contacto: r.telefono || null,
+      abono: r.abono === '' || r.abono === null || r.abono === undefined ? null : Number(r.abono),
       notas: r.notas || '',
       updated_at: r.actualizado || new Date().toISOString()
     }));
@@ -411,22 +425,34 @@ function resetForm(){
 }
 function startEdit(n){
   const r=D[n];closePop();editing=n;render();
-  $('#fe').value=r.estado;$('#fn').value=n;$('#fv').value=r.vendedor;$('#ft').value=r.tipo;$('#fc').value=r.cliente;$('#fp').value=r.telefono;$('#fo').value=r.notas||'';
+  $('#fe').value=r.estado;$('#fn').value=n;$('#fv').value=r.vendedor;$('#ft').value=r.tipo;$('#fc').value=r.cliente;$('#frut').value=r.rut||'';$('#femail').value=r.correo||'';$('#fp').value=r.telefono||'';$('#fabono').value=r.abono??'';$('#fo').value=r.notas||'';
   $('#ban').hidden=false;$('#ban').textContent=`Editando la parcela ${pad(n)}. Puede cambiar cualquier dato, incluido el número.`;
   $('#fx').hidden=false;$('#ft_').textContent='Editar registro';$('#fs').textContent='Guardar cambios';
   render();$('#form').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();
-  const v={n:+$('#fn').value,estado:$('#fe').value,vendedor:$('#fv').value,tipo:$('#ft').value,cliente:$('#fc').value.trim().replace(/\s+/g,' '),telefono:$('#fp').value.trim(),notas:$('#fo').value.trim()};
+  const v={
+    n:+$('#fn').value,
+    estado:$('#fe').value,
+    vendedor:$('#fv').value,
+    tipo:$('#ft').value,
+    cliente:$('#fc').value.trim().replace(/\s+/g,' '),
+    rut:$('#frut').value.trim(),
+    correo:$('#femail').value.trim(),
+    telefono:$('#fp').value.trim(),
+    abono:$('#fabono').value.trim(),
+    notas:$('#fo').value.trim()
+  };
   const er={};
   if(!v.n)er.fn='Elija la parcela';
   if(!v.estado)er.fe='Elija el estado';
   if(!v.vendedor)er.fv='Elija el vendedor';
   if(!v.tipo)er.ft='Elija el tipo de venta';
-  if(v.cliente.split(' ').length<2)er.fc='Ingrese nombre y apellido';
-  if(!/^[+\d\s()-]+$/.test(v.telefono)||v.telefono.replace(/\D/g,'').length<8)er.fp='Ingrese un teléfono válido (mínimo 8 dígitos)';
-  ['fe','fn','fv','ft','fc','fp'].forEach(k=>$('#e_'+k).textContent=er[k]||'');
+  if(!v.cliente)er.fc='El nombre del cliente es obligatorio';
+  if(v.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.correo))er.femail='Ingrese un correo válido';
+  if(v.abono && (!Number.isFinite(Number(v.abono)) || Number(v.abono)<0))er.fabono='Ingrese un monto válido igual o mayor que cero';
+  ['fe','fn','fv','ft','fc','frut','femail','fp','fabono'].forEach(k=>$('#e_'+k).textContent=er[k]||'');
   if(Object.keys(er).length){const f=$('#e_'+Object.keys(er)[0]).parentElement.querySelector('select,input');f&&f.focus();return}
   // Consultar Supabase directamente evita falsos duplicados por una caché local desactualizada.
   try {
@@ -469,7 +495,10 @@ function openPop(n){
   const r=D[n];if(!r)return closePop();popN=n;
   $('#pb').innerHTML=`<h3 id="ph">Parcela ${pad(n)}</h3><span class="chip ${cls(r)}">${r.estado}</span>
   <dl><dt>Vendedor</dt><dd>${esc(r.vendedor)}</dd><dt>Tipo de venta</dt><dd>${esc(r.tipo)}</dd><dt>Cliente</dt><dd>${esc(r.cliente)}</dd>
-  <dt>Contacto</dt><dd><a href="tel:${esc(r.telefono.replace(/[^\d+]/g,''))}">${esc(r.telefono)}</a></dd>
+  ${r.rut?`<dt>RUT</dt><dd>${esc(r.rut)}</dd>`:''}
+  ${r.correo?`<dt>Correo</dt><dd><a href="mailto:${esc(r.correo)}">${esc(r.correo)}</a></dd>`:''}
+  ${r.telefono?`<dt>Teléfono</dt><dd><a href="tel:${esc(r.telefono.replace(/[^\d+]/g,''))}">${esc(r.telefono)}</a></dd>`:''}
+  ${r.abono!==''&&r.abono!==null&&r.abono!==undefined?`<dt>Abono</dt><dd>${Number(r.abono).toLocaleString('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0})}</dd>`:''}
   <dt>Actualizado</dt><dd>${new Date(r.actualizado).toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'short'})}</dd></dl>${r.notas?`<div class="nota"><b>Notas</b><p>${esc(r.notas)}</p></div>`:''}
   <div class="row"><button class="btn p" data-act="edit">Editar</button>${r.estado==='Reservada'?'<button class="btn" data-act="sell">Marcar vendida</button>':''}<button class="btn d" data-act="del">Liberar parcela</button></div>`;
   $('#ov').hidden=false;
@@ -529,7 +558,7 @@ $('#imp').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
     const j=JSON.parse(await f.text()),N={};
-    for(const k in j){const r=j[k];if(MAP[k]&&r&&['Reservada','Vendida'].includes(r.estado)&&VENDEDORES.includes(r.vendedor)&&r.cliente&&r.telefono)N[k]={...r,n:+k}}
+    for(const k in j){const r=j[k];if(MAP[k]&&r&&['Reservada','Vendida'].includes(r.estado)&&VENDEDORES.includes(r.vendedor)&&r.tipo&&r.cliente)N[k]={...r,n:+k,rut:r.rut||'',correo:r.correo||'',telefono:r.telefono||'',abono:r.abono??''}}
     if(!confirm(`Se importarán ${Object.keys(N).length} registros y se reemplazarán los actuales. ¿Continuar?`))return;
     try {
       await Store.replaceAll(N);
