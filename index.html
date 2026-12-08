@@ -188,7 +188,7 @@ const Store = {
       const n = Number(r.numero_parcela);
       return [String(n), {
         n,
-        estado: r.estado,
+        estado: (String(r.estado || '').toLowerCase() === 'vendida' ? 'Vendida' : 'Reservada'),
         vendedor: r.vendedor || '',
         tipo: r.tipo_venta || '',
         cliente: r.cliente_nombre || '',
@@ -214,7 +214,7 @@ const Store = {
     if (!supabaseClient) throw new Error('Supabase no está configurado.');
     const row = {
       numero_parcela: String(Number(record.n)).padStart(2, '0'),
-      estado: record.estado,
+      estado: String(record.estado || '').toLowerCase(),
       vendedor: record.vendedor || null,
       tipo_venta: record.tipo || null,
       cliente_nombre: record.cliente || null,
@@ -245,7 +245,7 @@ const Store = {
     const { error } = await supabaseClient
       .from(SUPABASE_TABLE)
       .delete()
-      .eq('numero_parcela', String(n));
+      .eq('numero_parcela', String(Number(n)).padStart(2, '0'));
     if (error) throw error;
   },
 
@@ -259,7 +259,7 @@ const Store = {
 
     const rows = Object.values(records).map(r => ({
       numero_parcela: String(Number(r.n)).padStart(2, '0'),
-      estado: r.estado,
+      estado: String(r.estado || '').toLowerCase(),
       vendedor: r.vendedor || null,
       tipo_venta: r.tipo || null,
       cliente_nombre: r.cliente || null,
@@ -440,16 +440,25 @@ $('#form').addEventListener('submit',async e=>{
     toast('No se pudo verificar la disponibilidad en Supabase. Intenta nuevamente.');
     return;
   }
-  if(editing&&editing!==v.n)delete D[editing];
-  D[v.n]={...v,actualizado:new Date().toISOString()};
+  const previousEditing = editing;
+  const record = {...v, actualizado:new Date().toISOString()};
+  $('#fs').disabled = true;
+  $('#fs').textContent = 'Guardando…';
   try {
-    if (editing && editing !== v.n) await Store.deleteRecord(editing);
-    await Store.saveRecord(D[v.n]);
+    await Store.saveRecord(record);
+    if (previousEditing && previousEditing !== v.n) {
+      await Store.deleteRecord(previousEditing);
+      delete D[previousEditing];
+    }
+    D[v.n] = record;
     resetForm();
     toast(`Parcela ${pad(v.n)} guardada`);
   } catch (err) {
     console.error('Error al guardar parcela en Supabase:', err);
     toast(`No se pudo guardar: ${err.message || 'revisa los permisos y las columnas de la tabla'}`);
+  } finally {
+    $('#fs').disabled = false;
+    $('#fs').textContent = editing ? 'Guardar cambios' : 'Guardar registro';
   }
 });
 $('#fx').onclick=resetForm;
@@ -472,14 +481,14 @@ $('#ov').addEventListener('click',async e=>{
   const a=e.target.dataset.act;if(!a)return;const n=popN;
   if(a==='edit')startEdit(n);
   if(a==='sell'){
-    D[n].estado='Vendida';
-    D[n].actualizado=new Date().toISOString();
+    const updated = {...D[n], estado:'Vendida', actualizado:new Date().toISOString()};
     try {
-      await Store.saveRecord(D[n]);
+      await Store.saveRecord(updated);
+      D[n] = updated;
       render(); openPop(n); toast(`Parcela ${pad(n)} marcada como vendida`);
     } catch (err) {
       console.error(err);
-      toast('No se pudo actualizar la parcela en Supabase.');
+      toast(`No se pudo actualizar: ${err.message || 'revisa Supabase'}`);
     }
   }
   if(a==='del'&&confirm(`¿Liberar la parcela ${pad(n)}? Se eliminará su registro y quedará disponible.`)){
